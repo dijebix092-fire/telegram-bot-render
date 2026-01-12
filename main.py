@@ -9,15 +9,26 @@ import sys
 import signal
 
 # ===============================
-# CONFIG
+# CONFIG (from environment)
 # ===============================
 BOT_TOKEN = os.getenv("BOT_TOKEN")
-ADMIN_ID = 8143584096  # keep your admin ID
+ADMIN_ID = os.getenv("ADMIN_ID")
 
 if not BOT_TOKEN:
     raise RuntimeError("BOT_TOKEN environment variable not set")
 
-logging.basicConfig(level=logging.INFO)
+if not ADMIN_ID:
+    raise RuntimeError("ADMIN_ID environment variable not set")
+
+ADMIN_ID = int(ADMIN_ID)
+
+# ===============================
+# LOGGING
+# ===============================
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(message)s"
+)
 
 bot = telebot.TeleBot(BOT_TOKEN, parse_mode="Markdown")
 telebot.logger.setLevel(logging.ERROR)
@@ -72,7 +83,7 @@ def show_menu(chat_id):
     bot.send_message(chat_id, "*Main Menu 👇*", reply_markup=kb)
 
 # ===============================
-# START
+# HANDLERS
 # ===============================
 @bot.message_handler(commands=["start"])
 def start(m):
@@ -85,9 +96,6 @@ def start(m):
     )
     show_menu(m.chat.id)
 
-# ===============================
-# ABOUT
-# ===============================
 @bot.message_handler(func=lambda m: m.text == "📘 About")
 def about(m):
     bot.send_message(
@@ -99,9 +107,6 @@ def about(m):
         "✨ Trusted premium content"
     )
 
-# ===============================
-# PRICE
-# ===============================
 @bot.message_handler(func=lambda m: m.text == "💰 Price")
 def price(m):
     bot.send_message(
@@ -113,9 +118,6 @@ def price(m):
         "🎯 Extremely exam-oriented"
     )
 
-# ===============================
-# PAYMENT
-# ===============================
 @bot.message_handler(func=lambda m: m.text == "🏦 Payment")
 def payment(m):
     bot.send_message(
@@ -130,9 +132,6 @@ def payment(m):
         "3️⃣ Tap *📤 Verify* to request approval"
     )
 
-# ===============================
-# SCREENSHOT
-# ===============================
 @bot.message_handler(content_types=["photo"])
 def screenshot(m):
     uid = m.from_user.id
@@ -145,9 +144,6 @@ def screenshot(m):
         "📤 Tap *Verify* to send approval request"
     )
 
-# ===============================
-# VERIFY
-# ===============================
 @bot.message_handler(func=lambda m: m.text == "📤 Verify")
 def verify(m):
     payment_data = get_payment(m.from_user.id)
@@ -186,9 +182,6 @@ def verify(m):
         "⏳ Please wait — approval status will arrive soon"
     )
 
-# ===============================
-# ADMIN ACTIONS
-# ===============================
 @bot.callback_query_handler(func=lambda c: c.data.startswith(("ok_", "no_")))
 def admin_action(c):
     if c.from_user.id != ADMIN_ID:
@@ -220,13 +213,14 @@ def admin_action(c):
 # ===============================
 def shutdown(sig, frame):
     db.close()
+    logging.info("Bot shutdown safely")
     sys.exit(0)
 
 signal.signal(signal.SIGINT, shutdown)
 signal.signal(signal.SIGTERM, shutdown)
 
 # ===============================
-# RUN FOREVER
+# RUN BOT FOREVER
 # ===============================
 logging.info("🤖 Bot running on Render (24/7 polling)")
 
